@@ -114,9 +114,9 @@
 
   <div class="manual-entry">
     <label for="manualStudentId">Student ID (if the student forgets the card)</label>
-    <input id="manualStudentId" type="text" placeholder="Enter Student ID, e.g. TEST001" autocomplete="off" />
+    <input id="manualStudentId" type="text" placeholder="Enter the student ID" autocomplete="off" />
     <button id="manualSubmitButton" class="secondary-button" type="button">SUBMIT STUDENT ID</button>
-    <p class="hint">For the current pilot, only TEST001–TEST005 are enabled.</p>
+    <p class="hint">Enter the student ID exactly as recorded by the school.</p>
   </div>
 
   <label for="location">Scanning Location</label>
@@ -200,15 +200,6 @@
   let scanResultUnsubscribe = null;
 
   const allowedLocations = ["Campus 1A", "Campus 1B", "Campus 2"];
-
-  // Temporary pilot student list. Only these five IDs are accepted by this page.
-  const sampleStudents = {
-    "TEST001": "Sample Student 1",
-    "TEST002": "Sample Student 2",
-    "TEST003": "Sample Student 3",
-    "TEST004": "Sample Student 4",
-    "TEST005": "Sample Student 5"
-  };
 
   function showResult(message, type = "") {
     resultBox.className = type;
@@ -423,6 +414,7 @@
         const attendance = result.attendanceStatus || "Unknown";
         const notification = result.notificationStatus || "Unknown";
         const isSaved = attendance === "Saved";
+        const isRejected = attendance.indexOf("Rejected:") === 0;
         const notificationLine = notification === "Sent"
           ? "Guardian notification: TELEGRAM SENT"
           : notification === "No connected guardian"
@@ -441,10 +433,10 @@
           "Location: " + (result.location || submittedDetails.location) + "\n\n" +
           "Attendance: " + (isSaved ? "SAVED IN GOOGLE SHEETS" : attendance.toUpperCase()) + "\n" +
           notificationLine,
-          isSaved && notification === "Sent" ? "success" : (isSaved ? "success" : "error")
+          isSaved ? "success" : "error"
         );
 
-        if (isSaved && ["Sent", "No connected guardian", "Partially sent", "Failed"].includes(notification)) {
+        if (isRejected || (isSaved && ["Sent", "No connected guardian", "Partially sent", "Failed"].includes(notification))) {
           if (scanResultUnsubscribe) {
             scanResultUnsubscribe();
             scanResultUnsubscribe = null;
@@ -473,16 +465,12 @@
     }
 
     const studentID = String(studentIdValue || "").trim().toUpperCase();
-    const studentName = sampleStudents[studentID];
     const location = locationSelect.value;
     const event = eventSelect.value;
 
     try {
       if (!studentID) {
         throw new Error("Please enter or scan a Student ID.");
-      }
-      if (!studentName) {
-        throw new Error("Unknown student. This ID is not in the five-student pilot list (TEST001–TEST005).");
       }
       if (!allowedLocations.includes(location)) {
         throw new Error("Invalid scanning location.");
@@ -503,7 +491,8 @@
       });
 
       watchScanResult(queueDocument.id, {
-        studentName: studentName,
+        // The backend resolves the real student name from the Students sheet.
+        studentName: studentID,
         studentId: studentID,
         entryMethod: source === "manual" ? "Manual Student ID" : "QR code",
         event: event,
