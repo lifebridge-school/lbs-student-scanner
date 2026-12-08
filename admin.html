@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LBS Staff Management</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#f1f5f9;color:#1e293b;font-family:Arial,sans-serif}
+.container{max-width:760px;margin:24px auto;padding:24px;background:#fff;border-radius:16px;box-shadow:0 3px 15px #0001}
+h1{margin:0 0 8px;color:#15803d;text-align:center}.subtitle{text-align:center;color:#64748b;margin:0 0 22px}
+label{display:block;margin:14px 0 6px;font-weight:700}input,button{width:100%;padding:13px;border-radius:9px;font-size:16px}
+input{border:1px solid #cbd5e1}button{border:0;background:#15803d;color:white;font-weight:700;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}.danger{background:#dc2626}.hidden{display:none!important}
+.message{margin-top:16px;padding:13px;border-radius:9px;background:#f1f5f9;white-space:pre-wrap;overflow-wrap:anywhere}
+.success{background:#dcfce7;color:#166534}.error{background:#fee2e2;color:#991b1b}
+.profile{background:#f0fdf4;padding:12px;border-radius:9px;margin:14px 0;overflow-wrap:anywhere}
+.staff-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border:1px solid #e2e8f0;border-radius:10px;padding:13px;margin-top:10px}
+.staff-email{font-weight:700;overflow-wrap:anywhere}.staff-meta{color:#64748b;font-size:13px;margin-top:5px}
+.status-active{color:#15803d;font-weight:700}.status-inactive{color:#b91c1c;font-weight:700}
+.staff-row button{width:auto;min-width:115px;margin:0}.hint{color:#64748b;font-size:13px;line-height:1.5}
+@media(max-width:560px){body{padding:10px}.container{padding:17px;margin:10px auto}.staff-row{grid-template-columns:1fr}.staff-row button{width:100%}}
+</style></head><body>
+<section class="container" id="loginPanel">
+<h1>LBS Staff Management</h1><p class="subtitle">Administrator access only</p>
+<button id="loginButton">SIGN IN WITH GOOGLE</button>
+<div class="message" id="loginMessage">Sign in using your existing LBS administrator Google account.</div>
+</section>
+<main class="container hidden" id="adminPanel">
+<h1>LBS Staff Management</h1><p class="subtitle">Manage who is allowed to use the LBS student scanner.</p>
+<div class="profile" id="adminProfile"></div><button class="secondary" id="logoutButton">SIGN OUT</button>
+<hr style="border:0;border-top:1px solid #e2e8f0;margin:24px 0">
+<h2>Add a teacher</h2><p class="hint">Enter the teacher's Google email address. The teacher must sign in with this same Google account to use the scanner.</p>
+<label for="teacherName">Teacher name</label><input id="teacherName" type="text" placeholder="Enter teacher's name" autocomplete="name">
+<label for="teacherEmail">Google email address</label><input id="teacherEmail" type="email" placeholder="teacher@gmail.com" autocomplete="email">
+<button id="addTeacherButton">ADD / ACTIVATE TEACHER</button><div class="message hidden" id="actionMessage"></div>
+<hr style="border:0;border-top:1px solid #e2e8f0;margin:24px 0">
+<h2>Teacher access list</h2><p class="hint">Deactivating a teacher blocks future scanner access. It does not delete attendance records already submitted.</p>
+<div id="staffList"><p class="hint">Loading teacher list...</p></div>
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import{getFirestore,doc,getDoc,collection,setDoc,updateDoc,serverTimestamp,onSnapshot}from"https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyBmLcBGIBz5w9XURUDfXLdBc72FuWqYiVI",authDomain:"lbs-student-attendance.firebaseapp.com",projectId:"lbs-student-attendance",storageBucket:"lbs-student-attendance.firebasestorage.app",messagingSenderId:"495627316487",appId:"1:495627316487:web:54dd0db6baed4735292a2"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),provider=new GoogleAuthProvider();
+provider.setCustomParameters({prompt:"select_account"});
+const $=id=>document.getElementById(id);
+let currentAdmin=null,stopStaffListener=null,checkingAccount=false;
+function message(el,text,type=""){el.textContent=text;el.className="message "+type;}
+function renderStaffList(snapshot){
+$("staffList").replaceChildren();
+if(snapshot.empty){const p=document.createElement("p");p.className="hint";p.textContent="No teachers have been added yet.";$("staffList").append(p);return;}
+[...snapshot.docs].sort((a,b)=>String(a.data().email||a.id).localeCompare(String(b.data().email||b.id))).forEach(item=>{
+const d=item.data(),row=document.createElement("div"),details=document.createElement("div"),email=document.createElement("div"),meta=document.createElement("div"),status=document.createElement("span"),btn=document.createElement("button");
+row.className="staff-row";email.className="staff-email";email.textContent=d.email||item.id;
+meta.className="staff-meta";meta.textContent=(d.name||"Name not provided")+" · ";const active=d.status==="Active";
+status.className=active?"status-active":"status-inactive";status.textContent=d.status||"Unknown";meta.append(status);details.append(email,meta);
+btn.className=active?"danger":"";btn.textContent=active?"DEACTIVATE":"REACTIVATE";btn.addEventListener("click",()=>changeStatus(item.ref,active?"Inactive":"Active",btn));
+row.append(details,btn);$("staffList").append(row);
+});
+}
+function listenStaff(){if(stopStaffListener)stopStaffListener();stopStaffListener=onSnapshot(collection(db,"staffAccess"),renderStaffList,e=>$("staffList").textContent="Could not load teacher list: "+e.message);}
+async function verifyAdmin(user){
+checkingAccount=true;message($("loginMessage"),"Checking administrator permission...");
+try{
+const snap=await getDoc(doc(db,"staff",user.uid));if(!snap.exists())throw Error("This Google account is not registered as an administrator.");
+const d=snap.data();if(d.role!=="Admin"||d.status!=="Active")throw Error("Only an active Admin account can open this page.");
+currentAdmin={uid:user.uid,email:user.email||d.email,name:d.name||""};
+$("adminProfile").textContent="Signed in as "+currentAdmin.name+" ("+currentAdmin.email+") · Administrator";
+$("loginPanel").classList.add("hidden");$("adminPanel").classList.remove("hidden");listenStaff();
+}catch(e){currentAdmin=null;message($("loginMessage"),"ACCESS DENIED\n\n"+e.message,"error");await signOut(auth).catch(()=>{});}
+finally{checkingAccount=false;}
+}
+$("loginButton").addEventListener("click",async()=>{ $("loginButton").disabled=true;message($("loginMessage"),"Opening Google sign-in...");try{await signInWithPopup(auth,provider);}catch(e){message($("loginMessage"),"SIGN-IN ERROR\n"+e.message,"error");}finally{$("loginButton").disabled=false;}});
+onAuthStateChanged(auth,async user=>{if(!user){currentAdmin=null;if(stopStaffListener){stopStaffListener();stopStaffListener=null;}$("adminPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");return;}if(!checkingAccount)await verifyAdmin(user);});
+async function changeStatus(ref,status,button){if(!currentAdmin)return;button.disabled=true;try{await updateDoc(ref,{status,updatedAt:serverTimestamp(),updatedBy:currentAdmin.email});message($("actionMessage"),"Teacher access updated: "+status,"success");}catch(e){message($("actionMessage"),"Could not update access: "+e.message,"error");}finally{button.disabled=false;}}
+$("addTeacherButton").addEventListener("click",async()=>{
+if(!currentAdmin)return;const name=$("teacherName").value.trim(),email=$("teacherEmail").value.trim().toLowerCase();
+if(!name){message($("actionMessage"),"Please enter the teacher's name.","error");return;}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){message($("actionMessage"),"Please enter a valid Google email address.","error");return;}
+if(email===String(currentAdmin.email||"").toLowerCase()){message($("actionMessage"),"Your Admin email cannot be added as a teacher.","error");return;}
+$("addTeacherButton").disabled=true;
+try{const ref=doc(db,"staffAccess",email),old=await getDoc(ref);await setDoc(ref,{email,name,role:"Staff",status:"Active",createdAt:old.exists()?(old.data().createdAt||serverTimestamp()):serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:currentAdmin.email},{merge:true});
+$("teacherName").value="";$("teacherEmail").value="";message($("actionMessage"),"Teacher added and activated. They can sign in using "+email,"success");
+}catch(e){message($("actionMessage"),"Could not add teacher: "+e.message,"error");}finally{$("addTeacherButton").disabled=false;}
+});
+$("logoutButton").addEventListener("click",async()=>{if(stopStaffListener){stopStaffListener();stopStaffListener=null;}await signOut(auth);});
+</script></body></html>
