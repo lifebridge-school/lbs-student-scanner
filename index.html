@@ -3,164 +3,62 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LBS Student Scanner</title>
+  <title>LBS Student Attendance Scanner</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f1f5f9;
-      margin: 0;
-      padding: 18px;
-      color: #1e293b;
-    }
-    .container {
-      max-width: 480px;
-      margin: 20px auto;
-      background: white;
-      padding: 22px;
-      border-radius: 16px;
-      box-shadow: 0 3px 15px #0001;
-    }
-    h2 { text-align: center; color: #15803d; }
-    p { line-height: 1.6; }
-    label {
-      display: block;
-      margin-top: 18px;
-      font-weight: bold;
-    }
-    select, button, input {
-      width: 100%;
-      padding: 14px;
-      margin-top: 9px;
-      border-radius: 9px;
-      font-size: 16px;
-      box-sizing: border-box;
-    }
-    select, input {
-      border: 1px solid #cbd5e1;
-      background: white;
-    }
-    input:focus, select:focus {
-      outline: 2px solid #86efac;
-      border-color: #15803d;
-    }
-    .manual-entry {
-      margin-top: 18px;
-      padding: 14px;
-      border: 1px solid #bbf7d0;
-      border-radius: 10px;
-      background: #f0fdf4;
-    }
-    .manual-entry label { margin-top: 0; }
-    .secondary-button { background: #2563eb; }
-    .hint { font-size: 12px; color: #64748b; margin: 7px 0 0; }
-    button {
-      border: none;
-      color: white;
-      background: #15803d;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    .stop { background: #dc2626; }
-    .logout { background: #64748b; }
-    #reader { width: 100%; margin-top: 20px; }
-    #result, #loginMessage {
-      margin-top: 20px;
-      padding: 16px;
-      border-radius: 10px;
-      background: #f1f5f9;
-      line-height: 1.8;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .success { background: #dcfce7 !important; color: #166534; }
-    .error { background: #fee2e2 !important; color: #991b1b; }
-    .profile {
-      background: #f0fdf4;
-      padding: 12px;
-      border-radius: 10px;
-      margin-top: 15px;
-      overflow-wrap: anywhere;
-    }
-    .profile p { margin: 7px 0; }
-    .hidden { display: none !important; }
-    .note {
-      font-size: 13px;
-      color: #64748b;
-      text-align: center;
-    }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:18px; background:#f1f5f9; color:#1e293b; font-family:Arial,sans-serif; }
+    .container { max-width:480px; margin:18px auto; padding:22px; background:#fff; border-radius:16px; box-shadow:0 3px 15px #0001; }
+    h2 { margin:4px 0 12px; text-align:center; color:#15803d; }
+    p { line-height:1.5; }
+    button { width:100%; border:0; border-radius:10px; padding:15px; margin-top:10px; color:white; font-size:16px; font-weight:bold; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .login { background:#2563eb; }
+    .in { background:#15803d; }
+    .out { background:#dc2626; }
+    .logout { background:#64748b; }
+    .selected { outline:4px solid #facc15; outline-offset:2px; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0; }
+    .actions button { min-height:76px; margin:0; font-size:18px; }
+    .profile { padding:12px; margin-top:12px; border-radius:10px; background:#f0fdf4; overflow-wrap:anywhere; }
+    #reader { width:100%; margin-top:16px; }
+    #result, #loginMessage { padding:15px; margin-top:16px; border-radius:10px; background:#f1f5f9; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+    .success { background:#dcfce7 !important; color:#166534; }
+    .error { background:#fee2e2 !important; color:#991b1b; }
+    .hidden { display:none !important; }
+    .hint { color:#64748b; font-size:13px; text-align:center; }
   </style>
 </head>
 <body>
+  <section class="container" id="loginSection">
+    <h2>LBS Student Attendance</h2>
+    <p style="text-align:center">Teacher Sign In</p>
+    <button class="login" id="loginButton">SIGN IN WITH GOOGLE</button>
+    <div id="loginMessage">Please sign in using your registered school Google account.</div>
+  </section>
 
-<div class="container" id="loginSection">
-  <h2>LBS Student Attendance</h2>
-  <p style="text-align:center">Staff Login</p>
-  <button id="loginButton">SIGN IN WITH GOOGLE</button>
-  <div id="loginMessage">
-    Please sign in using your registered school Google account.
-  </div>
-</div>
+  <section class="container hidden" id="scannerSection">
+    <h2>LBS Student Scanner</h2>
+    <div class="profile" id="staffProfile"></div>
+    <button class="logout" id="logoutButton">SIGN OUT</button>
 
-<div class="container hidden" id="scannerSection">
-  <h2>LBS Student Scanner</h2>
-  <div class="profile" id="staffProfile"></div>
-  <button class="logout" id="logoutButton">SIGN OUT</button>
+    <div class="actions">
+      <button class="in selected" id="checkInButton">CHECK IN</button>
+      <button class="out" id="checkOutButton">CHECK OUT</button>
+    </div>
+    <p class="hint" id="actionHint">Selected action: CHECK IN. This stays selected while you scan multiple students.</p>
 
-  <p style="text-align:center">
-    Scan a student ID card or enter the Student ID manually.
-  </p>
-
-  <div class="manual-entry">
-    <label for="manualStudentId">Student ID (if the student forgets the card)</label>
-    <input id="manualStudentId" type="text" placeholder="Enter the student ID" autocomplete="off" />
-    <button id="manualSubmitButton" class="secondary-button" type="button">SUBMIT STUDENT ID</button>
-    <p class="hint">Enter the student ID exactly as recorded by the school.</p>
-  </div>
-
-  <label for="location">Scanning Location</label>
-  <select id="location"></select>
-
-  <label for="event">Attendance Action</label>
-  <select id="event">
-    <option value="IN">CHECK IN - Arrival</option>
-    <option value="OUT">CHECK OUT - Departure</option>
-  </select>
-
-  <button id="startButton">START SCANNING</button>
-  <button id="stopButton" class="stop hidden">STOP SCANNING</button>
-  <div id="reader"></div>
-  <div id="result">Ready to scan a student ID.</div>
-  <button id="nextButton" class="hidden">SCAN NEXT STUDENT</button>
-
-  <p class="note">
-    Attendance and guardian notification results update automatically after processing.
-  </p>
-</div>
+    <button class="in" id="startButton">START SCANNING</button>
+    <button class="logout hidden" id="stopButton">STOP SCANNING</button>
+    <div id="reader"></div>
+    <div id="result">Choose Check In or Check Out, then start scanning.</div>
+  </section>
 
 <script type="module">
-  // Firebase SDK imports. Keep each SDK import only once.
-  import { initializeApp }
-    from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
   import {
-    getAuth,
-    GoogleAuthProvider,
-    signInWithPopup,
-    signOut,
-    onAuthStateChanged
+    getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-
-  import {
-    getFirestore,
-    doc,
-    getDoc,
-    collection,
-    addDoc,
-    serverTimestamp,
-    onSnapshot
-  } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBmLcBGIBz5w9XURUDfXLdBc72FuWqYiVI",
@@ -171,35 +69,32 @@
     appId: "1:495627316487:web:54dd0db6baed4735292a2"
   };
 
+  // Replace this value only after the Apps Script web app is deployed and tested.
+  const APPS_SCRIPT_URL = "PASTE_YOUR_DEPLOYED_APPS_SCRIPT_WEB_APP_URL_HERE";
+
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
-  const db = getFirestore(app);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
 
-  const loginSection = document.getElementById("loginSection");
-  const scannerSection = document.getElementById("scannerSection");
-  const loginButton = document.getElementById("loginButton");
-  const logoutButton = document.getElementById("logoutButton");
-  const loginMessage = document.getElementById("loginMessage");
-  const staffProfile = document.getElementById("staffProfile");
-  const locationSelect = document.getElementById("location");
-  const eventSelect = document.getElementById("event");
-  const startButton = document.getElementById("startButton");
-  const stopButton = document.getElementById("stopButton");
-  const nextButton = document.getElementById("nextButton");
-  const manualStudentId = document.getElementById("manualStudentId");
-  const manualSubmitButton = document.getElementById("manualSubmitButton");
-  const resultBox = document.getElementById("result");
+  const $ = id => document.getElementById(id);
+  const loginSection = $("loginSection");
+  const scannerSection = $("scannerSection");
+  const loginButton = $("loginButton");
+  const loginMessage = $("loginMessage");
+  const staffProfile = $("staffProfile");
+  const resultBox = $("result");
+  const startButton = $("startButton");
+  const stopButton = $("stopButton");
+  const checkInButton = $("checkInButton");
+  const checkOutButton = $("checkOutButton");
 
-  let currentStaff = null;
+  let selectedEvent = "IN";
   let scanner = null;
   let scanning = false;
   let processing = false;
-  let authCheckInProgress = false;
-  let scanResultUnsubscribe = null;
-
-  const allowedLocations = ["Campus 1A", "Campus 1B", "Campus 2"];
+  let scanLocked = false;
+  let currentUser = null;
 
   function showResult(message, type = "") {
     resultBox.className = type;
@@ -211,329 +106,185 @@
     loginMessage.textContent = message;
   }
 
-  function addProfileRow(container, label, value) {
-    const p = document.createElement("p");
-    const strong = document.createElement("strong");
-    strong.textContent = label + ": ";
-    p.append(strong, document.createTextNode(value || "Not provided"));
-    container.appendChild(p);
+  function setAction(event) {
+    if (processing) return;
+    selectedEvent = event;
+    checkInButton.classList.toggle("selected", event === "IN");
+    checkOutButton.classList.toggle("selected", event === "OUT");
+    $("actionHint").textContent =
+      "Selected action: " + (event === "IN" ? "CHECK IN" : "CHECK OUT") +
+      ". This stays selected while you scan multiple students.";
+    showResult("Ready. Selected action: " +
+      (event === "IN" ? "CHECK IN" : "CHECK OUT") + ".");
   }
 
-  function displayStaffProfile(user, staff) {
-    staffProfile.replaceChildren();
-    addProfileRow(staffProfile, "Name", staff.name);
-    addProfileRow(staffProfile, "Email", staff.email || user.email);
-    addProfileRow(staffProfile, "Role", staff.role);
-    addProfileRow(staffProfile, "Campus", staff.campus);
-    addProfileRow(staffProfile, "Status", staff.status);
-  }
-
-  function setupCampus(staff) {
-    locationSelect.replaceChildren();
-
-    let locations;
-    if (staff.role === "Admin") {
-      locations = allowedLocations;
-      locationSelect.disabled = false;
-    } else if (staff.role === "Staff") {
-      if (!allowedLocations.includes(staff.campus)) {
-        throw new Error("Your assigned campus is invalid. Please contact the administrator.");
-      }
-      locations = [staff.campus];
-      locationSelect.disabled = true;
-    } else {
-      throw new Error("Your staff role is not authorized to use the scanner.");
-    }
-
-    locations.forEach(location => {
-      const option = document.createElement("option");
-      option.value = location;
-      option.textContent = location;
-      locationSelect.appendChild(option);
-    });
-  }
-
-  async function verifyStaff(user) {
-    authCheckInProgress = true;
-    showLoginMessage("Checking your school staff profile...");
-
-    try {
-      const staffSnapshot = await getDoc(doc(db, "staff", user.uid));
-
-      if (!staffSnapshot.exists()) {
-        throw new Error("Your Google account is not registered as school staff.");
-      }
-
-      const staff = staffSnapshot.data();
-
-      if (staff.status !== "Active") {
-        throw new Error("Your staff account is not active.");
-      }
-
-      if (!["Admin", "Staff"].includes(staff.role)) {
-        throw new Error("Your staff role is not authorized.");
-      }
-
-      setupCampus(staff);
-      currentStaff = staff;
-      displayStaffProfile(user, staff);
-
-      loginSection.classList.add("hidden");
-      scannerSection.classList.remove("hidden");
-      showResult("Welcome!\n\nYour staff account has been verified. You can start scanning.");
-    } catch (error) {
-      currentStaff = null;
-      scannerSection.classList.add("hidden");
-      loginSection.classList.remove("hidden");
-      showLoginMessage("STAFF VERIFICATION FAILED\n\n" + error.message, "error");
-      await signOut(auth).catch(() => {});
-    } finally {
-      authCheckInProgress = false;
-    }
-  }
+  checkInButton.addEventListener("click", () => setAction("IN"));
+  checkOutButton.addEventListener("click", () => setAction("OUT"));
 
   loginButton.addEventListener("click", async () => {
-    if (authCheckInProgress) return;
     loginButton.disabled = true;
     showLoginMessage("Opening Google sign-in...");
     try {
       await signInWithPopup(auth, provider);
-    } catch (error) {
-      showLoginMessage("LOGIN ERROR\n\n" + error.code + "\n" + error.message, "error");
+    } catch (err) {
+      showLoginMessage("Sign-in failed: " + (err.message || err), "error");
     } finally {
       loginButton.disabled = false;
     }
   });
 
-  onAuthStateChanged(auth, async user => {
+  onAuthStateChanged(auth, user => {
+    currentUser = user;
     if (!user) {
-      currentStaff = null;
       loginSection.classList.remove("hidden");
       scannerSection.classList.add("hidden");
-      loginButton.disabled = false;
-      showLoginMessage("Please sign in using your registered school Google account.");
+      staffProfile.textContent = "";
       return;
     }
-    if (!authCheckInProgress) {
-      await verifyStaff(user);
-    }
+    loginSection.classList.add("hidden");
+    scannerSection.classList.remove("hidden");
+    staffProfile.textContent = "Signed in as: " + (user.email || "Google user");
+    showResult("Signed in. Attendance permission will be checked by the school server when you submit a scan.");
   });
 
-  async function stopCameraIfRunning() {
-    if (scanner && scanning) {
-      try {
-        await scanner.stop();
-      } catch (error) {
-        // Camera may already have stopped.
+  function jsonpRequest(params) {
+    return new Promise((resolve, reject) => {
+      if (!APPS_SCRIPT_URL.startsWith("https://script.google.com/")) {
+        reject(new Error("The Apps Script web app URL has not been configured yet."));
+        return;
       }
-    }
-    scanning = false;
-    stopButton.classList.add("hidden");
+      const callbackName = "lbsCallback_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      const script = document.createElement("script");
+      const query = new URLSearchParams({ ...params, callback: callbackName });
+      let finished = false;
+
+      const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        delete window[callbackName];
+        script.remove();
+        clearTimeout(timer);
+      };
+      window[callbackName] = data => {
+        cleanup();
+        resolve(data);
+      };
+      script.onerror = () => {
+        cleanup();
+        reject(new Error("Could not reach the attendance server. Please try again."));
+      };
+      script.src = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes("?") ? "&" : "?") + query.toString();
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error("The server did not respond. Please try again."));
+      }, 25000);
+      document.body.appendChild(script);
+    });
   }
 
-  logoutButton.addEventListener("click", async () => {
-    await stopCameraIfRunning();
-    if (scanResultUnsubscribe) {
-      scanResultUnsubscribe();
-      scanResultUnsubscribe = null;
-    }
-    processing = false;
-    currentStaff = null;
-    try {
-      await signOut(auth);
-    } catch (error) {
-      showResult("Sign-out failed: " + error.message, "error");
-    }
-  });
-
-  async function startScanner() {
-    if (!auth.currentUser || !currentStaff) {
-      showResult("Please sign in again.", "error");
-      return;
-    }
-    if (scanning || processing) return;
-
-    if (typeof Html5Qrcode === "undefined") {
-      showResult("Scanner library failed to load. Check your internet connection.", "error");
-      return;
-    }
-
+  async function submitScan(studentId) {
+    if (processing || !currentUser) return;
+    processing = true;
+    scanLocked = true;
     startButton.disabled = true;
-    nextButton.classList.add("hidden");
 
     try {
-      if (!scanner) scanner = new Html5Qrcode("reader");
+      const token = await currentUser.getIdToken();
+      const result = await jsonpRequest({
+        action: "scan",
+        idToken: token,
+        studentId: String(studentId || "").trim().toUpperCase(),
+        event: selectedEvent
+      });
 
-      const cameras = await Html5Qrcode.getCameras();
-      if (!cameras || cameras.length === 0) {
-        throw new Error("No camera was found.");
+      if (!result || !result.success) {
+        throw new Error(result && result.message ? result.message : "Attendance submission failed.");
       }
 
-      const camera = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
+      const actionLabel = selectedEvent === "IN" ? "CHECK IN" : "CHECK OUT";
+      const status = result.attendanceStatus || "Processed";
+      const note = result.notes ? "\nDetails: " + result.notes : "";
+      const isAccepted = status === "ACCEPTED";
+      showResult(
+        (isAccepted ? "ATTENDANCE SAVED" : "SCAN PROCESSED") +
+        "\nStudent ID: " + result.studentId +
+        "\nAction: " + actionLabel +
+        "\nResult: " + status + note +
+        "\n\nReady for the next student.",
+        isAccepted ? "success" : "error"
+      );
+    } catch (err) {
+      showResult("SCAN FAILED\n\n" + (err.message || err), "error");
+    } finally {
+      processing = false;
+      scanLocked = false;
+      startButton.disabled = false;
+      if (scanning && scanner) {
+        showResult(resultBox.textContent + "\n\nCamera is ready for the next student.", resultBox.className);
+      }
+    }
+  }
 
+  async function onScanSuccess(decodedText) {
+    if (scanLocked || processing) return;
+    scanLocked = true;
+    await submitScan(decodedText);
+  }
+
+  async function startScanning() {
+    if (!currentUser) {
+      showResult("Please sign in first.", "error");
+      return;
+    }
+    if (scanning) return;
+    if (typeof Html5Qrcode === "undefined") {
+      showResult("The QR scanner library did not load. Check your internet connection.", "error");
+      return;
+    }
+    startButton.disabled = true;
+    try {
+      if (!scanner) scanner = new Html5Qrcode("reader");
+      const cameras = await Html5Qrcode.getCameras();
+      if (!cameras || !cameras.length) throw new Error("No camera was found.");
+      const camera = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
       await scanner.start(
         camera.id,
         { fps: 10, qrbox: { width: 230, height: 230 } },
         onScanSuccess
       );
-
       scanning = true;
       stopButton.classList.remove("hidden");
-      showResult("Camera is ready!\n\nPlease scan a student QR code.");
-    } catch (error) {
-      showResult("CAMERA ERROR\n\n" + error.name + "\n" + error.message, "error");
+      showResult("Camera ready.\nSelected action: " +
+        (selectedEvent === "IN" ? "CHECK IN" : "CHECK OUT") +
+        "\nScan a student's QR code.");
+    } catch (err) {
+      showResult("CAMERA ERROR\n\n" + (err.message || err), "error");
       startButton.disabled = false;
     }
   }
 
-  function watchScanResult(scanId, submittedDetails) {
-    if (scanResultUnsubscribe) {
-      scanResultUnsubscribe();
-      scanResultUnsubscribe = null;
+  async function stopScanning() {
+    if (scanner && scanning) {
+      try { await scanner.stop(); } catch (_) {}
     }
-
-    showResult(
-      "SCAN SUBMITTED SUCCESSFULLY!\n\n" +
-      "Student: " + submittedDetails.studentName + "\n" +
-      "Student ID: " + submittedDetails.studentId + "\n" +
-      "Entry method: " + submittedDetails.entryMethod + "\n" +
-      "Action: " + submittedDetails.event + "\n" +
-      "Location: " + submittedDetails.location + "\n" +
-      "Staff: " + submittedDetails.staffName + "\n\n" +
-      "Attendance: Waiting for processing\n" +
-      "Guardian notification: Waiting for processing\n\n" +
-      "Your scan has been submitted. The result will update automatically.",
-      "success"
-    );
-
-    scanResultUnsubscribe = onSnapshot(
-      doc(db, "scanResults", scanId),
-      snapshot => {
-        if (!snapshot.exists()) return;
-        const result = snapshot.data();
-        const attendance = result.attendanceStatus || "Unknown";
-        const notification = result.notificationStatus || "Unknown";
-        const isSaved = attendance === "Saved";
-        const isRejected = attendance.indexOf("Rejected:") === 0;
-        const notificationLine = notification === "Sent"
-          ? "Guardian notification: TELEGRAM SENT"
-          : notification === "No connected guardian"
-            ? "Guardian notification: NO CONNECTED GUARDIAN"
-            : notification === "Partially sent"
-              ? "Guardian notification: PARTIALLY SENT"
-              : notification === "Failed"
-                ? "Guardian notification: FAILED"
-                : "Guardian notification: " + notification.toUpperCase();
-
-        showResult(
-          "SCAN PROCESSING RESULT\n\n" +
-          "Student: " + (result.studentName || submittedDetails.studentName) + "\n" +
-          "Student ID: " + (result.studentId || submittedDetails.studentId) + "\n" +
-          "Action: " + (result.event || submittedDetails.event) + "\n" +
-          "Location: " + (result.location || submittedDetails.location) + "\n\n" +
-          "Attendance: " + (isSaved ? "SAVED IN GOOGLE SHEETS" : attendance.toUpperCase()) + "\n" +
-          notificationLine,
-          isSaved ? "success" : "error"
-        );
-
-        if (isRejected || (isSaved && ["Sent", "No connected guardian", "Partially sent", "Failed"].includes(notification))) {
-          if (scanResultUnsubscribe) {
-            scanResultUnsubscribe();
-            scanResultUnsubscribe = null;
-          }
-        }
-      },
-      error => {
-        showResult(
-          "SCAN SUBMITTED SUCCESSFULLY!\n\n" +
-          "Your scan is being processed automatically.\n" +
-          "The live result is temporarily unavailable. Please check with the school office.",
-          "success"
-        );
-      }
-    );
-  }
-
-  async function submitStudentAttendance(studentIdValue, source) {
-    if (processing || !currentStaff || !auth.currentUser) return;
-
-    processing = true;
-    if (source === "manual") {
-      manualSubmitButton.disabled = true;
-    } else {
-      await stopCameraIfRunning();
-    }
-
-    const studentID = String(studentIdValue || "").trim().toUpperCase();
-    const location = locationSelect.value;
-    const event = eventSelect.value;
-
-    try {
-      if (!studentID) {
-        throw new Error("Please enter or scan a Student ID.");
-      }
-      if (!allowedLocations.includes(location)) {
-        throw new Error("Invalid scanning location.");
-      }
-      if (!["IN", "OUT"].includes(event)) {
-        throw new Error("Invalid attendance action.");
-      }
-      if (currentStaff.role === "Staff" && currentStaff.campus !== location) {
-        throw new Error("You are not authorized to scan at this campus.");
-      }
-
-      const queueDocument = await addDoc(collection(db, "scanQueue"), {
-        studentId: studentID,
-        event: event,
-        location: location,
-        staffUid: auth.currentUser.uid,
-        createdAt: serverTimestamp()
-      });
-
-      watchScanResult(queueDocument.id, {
-        // The backend resolves the real student name from the Students sheet.
-        studentName: studentID,
-        studentId: studentID,
-        entryMethod: source === "manual" ? "Manual Student ID" : "QR code",
-        event: event,
-        location: location,
-        staffName: currentStaff.name || auth.currentUser.email
-      });
-      manualStudentId.value = "";
-    } catch (error) {
-      showResult("SCAN SUBMISSION FAILED\n\n" + error.message, "error");
-    } finally {
-      startButton.disabled = false;
-      manualSubmitButton.disabled = false;
-      nextButton.classList.remove("hidden");
-      processing = false;
-    }
-  }
-
-  async function onScanSuccess(decodedText) {
-    await submitStudentAttendance(decodedText, "qr");
-  }
-
-  manualSubmitButton.addEventListener("click", async () => {
-    await submitStudentAttendance(manualStudentId.value, "manual");
-  });
-
-  manualStudentId.addEventListener("keydown", async event => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      await submitStudentAttendance(manualStudentId.value, "manual");
-    }
-  });
-
-  async function stopScanner() {
-    await stopCameraIfRunning();
+    scanning = false;
+    stopButton.classList.add("hidden");
     startButton.disabled = false;
-    showResult("Scanning stopped. You can start again.");
+    showResult("Scanning stopped. Your selected action is still " +
+      (selectedEvent === "IN" ? "CHECK IN" : "CHECK OUT") + ".");
   }
 
-  startButton.addEventListener("click", startScanner);
-  nextButton.addEventListener("click", startScanner);
-  stopButton.addEventListener("click", stopScanner);
+  startButton.addEventListener("click", startScanning);
+  stopButton.addEventListener("click", stopScanning);
+
+  $("logoutButton").addEventListener("click", async () => {
+    await stopScanning();
+    await signOut(auth);
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (scanner && scanning) scanner.stop().catch(() => {});
+  });
 </script>
 </body>
 </html>
